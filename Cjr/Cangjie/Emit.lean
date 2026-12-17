@@ -1,4 +1,4 @@
-import Cjr.Cangjie.Printer
+import Cjr.Cangjie.Rewrites
 import Cjr.Cangjie.Transform
 import Cjr.Exceptions.Types
 import Cjr.Concurrent.Captures
@@ -153,7 +153,7 @@ def checkProg (p : Prog) : List String := Id.run do
       if (declByName (p.classes ++ p.structs) c).isNone then errors := errors ++ ["unknown method owner: " ++ c]
       if recv.isNone then errors := errors ++ ["method has no receiver: " ++ k.name]
     | none => pure ()
-  return errors
+  return errors ++ rewriteErrors p
 
 /-- Reasons recorded in source by the permissive printer for unsupported terms. -/
 def unsupportedMarkers (source : String) : List String :=

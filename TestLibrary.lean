@@ -127,6 +127,8 @@ def main (args : List String) : IO Unit := do
   for p in ["", "a..b", "a b", "class.x"] do rejects ("package " ++ p) "invalid package name" {cells with package := p}
   for i in ["a", "a.b; main()", "a.{B, }", "a.b.*\nimport c.d"] do
     rejects ("import " ++ i) "invalid import" {cells with imports := [i]}
+  rejects "native option" "native options are unavailable" {lists with prog := {lists.prog with
+    structs := [⟨"MaybeNode", [("some", "Bool"), ("value", "ListNode")]⟩], nativeOptions := [("MaybeNode", "ListNode")]}}
   rejects "unsupported term" "unsupported" {cells with prog := {fns := [
     {name := "roundTrip", arg := some "x", tys := ["Int64"], ret := "Int64", body := .stackLoad (v "x")}]}}
   rejects "inherited program checks" "arity" {cells with prog := {fns := [

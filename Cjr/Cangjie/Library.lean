@@ -38,52 +38,6 @@ def stringLiteral (s : String) : Option String :=
   else some ("\"" ++ String.join (s.toList.map fun c =>
     if c == '"' || c == '\\' || c == '$' then "\\" ++ c.toString else c.toString) ++ "\"")
 
-mutual
-/-- Names a term refers to but does not bind, in order of appearance. -/
-def freeNames (bound : List String) (e : Expr) : List String :=
-  match e with
-  | .val v => freeNamesVal bound v
-  | .var x => if bound.contains x then [] else [x]
-  | .recE f x body => freeNames (f.toList ++ x.toList ++ bound) body
-  | .letE x a b => freeNames bound a ++ freeNames (x.toList ++ bound) b
-  | .varBind x a b => freeNames bound a ++ freeNames (x :: bound) b
-  | .assign x a | .structStore x _ a =>
-    (if bound.contains x then [] else [x]) ++ freeNames bound a
-  | .pop _ a | .stackLoad a | .alloc a | .free a | .load a | .structLoad a _ | .fieldLoad a _ |
-      .throwE a | .spawn a | .unlockE a | .get a | .lockE a none => freeNames bound a
-  | .app a b | .stackAssign a b | .stackFieldStore a _ b | .whileE a b | .seq a b | .binOp _ a b |
-      .store a b | .offset a b | .fieldStore a _ b | .lockE a (some b) =>
-      freeNames bound a ++ freeNames bound b
-  | .ifE a b c => freeNames bound a ++ freeNames bound b ++ freeNames bound c
-  | .struct vs es | .new vs es => freeNamesVals bound vs ++ freeNamesExprs bound es
-  | .exceptionNew _ | .mutexNew => []
-  | .tryE body hs none => freeNames bound body ++ freeNamesCatches bound hs
-  | .tryE body hs (some cleanup) =>
-      freeNames bound body ++ freeNamesCatches bound hs ++ freeNames bound cleanup
-termination_by sizeOf e
-def freeNamesVal (bound : List String) (v : Val) : List String :=
-  match v with
-  | .lit _ => []
-  | .recE f x body => freeNames (f.toList ++ x.toList ++ bound) body
-  | .struct vs => freeNamesVals bound vs
-termination_by sizeOf v
-def freeNamesVals (bound : List String) (vs : List Val) : List String :=
-  match vs with
-  | [] => []
-  | v :: vs => freeNamesVal bound v ++ freeNamesVals bound vs
-termination_by sizeOf vs
-def freeNamesExprs (bound : List String) (es : List Expr) : List String :=
-  match es with
-  | [] => []
-  | e :: es => freeNames bound e ++ freeNamesExprs bound es
-termination_by sizeOf es
-def freeNamesCatches (bound : List String) (hs : List Catch) : List String :=
-  match hs with
-  | [] => []
-  | .handler _ x body :: hs => freeNames (x.toList ++ bound) body ++ freeNamesCatches bound hs
-termination_by sizeOf hs
-end
-
 /-- Types whose native meaning agrees with the model, up to integer range. -/
 def modelledTypes : List String :=
   ["Int64", "Bool", "Unit", "CPointer", "Option", "Future", "Mutex", "Exception",
@@ -112,6 +66,8 @@ def checkLibrary (l : Library) : List String := Id.run do
   for i in l.imports do
     if !importPath i then errors := errors ++ ["invalid import: " ++ i]
   if p.main != .val (.lit .unit) then errors := errors ++ ["a library has no main expression"]
+  -- The model gives an empty option a unit payload; reading it in Cangjie throws.
+  if !p.nativeOptions.isEmpty then errors := errors ++ ["native options are unavailable in a library"]
   if l.exports.isEmpty then errors := errors ++ ["a library exports at least one name"]
   errors := errors ++ duplicates l.exports ++ duplicates l.hosts
   for n in l.exports do

@@ -229,6 +229,25 @@ The Lean API offers two modes:
   This is a metadata/printability check, not a static type system or a verified
   semantics-preserving compiler.
 
+The printer moves text: it replaces argument packs by their elements, closures by
+named functions, and projections by parameters. Some terms then compile to a
+program with another result, although a theorem about the term is correct. `emit`
+and `emitLibrary` refuse the known ways this happens (`Cjr/Cangjie/Rewrites.lean`):
+
+- a local name which equals a name from outside the function, or hides one that moved text still needs;
+- parameters not read from their pack in order;
+- argument packs whose elements can have effects or change before they are used;
+- closures which match a function except for a parameter or recursive name;
+- functions or methods which share a name, even in different classes, and equal functions without parameters;
+- class members with the name of anything outside the class, when the class has methods;
+- storing to a field of a variable which the stored value reassigns;
+- fields named `f0`, `f1`, ... at another position.
+
+The checks are conservative, so they also refuse some harmless terms. They are
+tested, not proved sufficient. `printProg` does not apply them. Reading the payload
+of an empty native option throws in Cangjie but returns unit in the model. `emit`
+leaves that to the program; `emitLibrary` refuses native options.
+
 Checked emission also corrects a legacy-printer mismatch: CJR's conjunction is
 strict, whereas native `&&` short circuits. `emit` uses an applied two-argument
 lambda to evaluate both operands before conjunction. Compatibility printing
