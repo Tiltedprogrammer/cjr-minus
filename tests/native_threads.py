@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from native_printer import compile_and_run, toolchain
+from native_printer import CJC_VERSION, compile_and_run, toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,7 +71,7 @@ def main():
             args.report.write_text(json.dumps({"compiler": version,
                 "evidence": "Native outcomes and capture diagnostics; not exhaustive schedules or a normative memory-model proof",
                 "cases": observations}, indent=2) + "\n")
-    print(f"All {len(cases)} thread programs and three capture rejections agree with Cangjie 1.0.5.")
+    print(f"All {len(cases)} thread programs and three capture rejections agree with Cangjie {CJC_VERSION}.")
 
 
 if __name__ == "__main__":

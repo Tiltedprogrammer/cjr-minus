@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+# The recorded results are for 1.0.5. Other versions are an explicit choice.
+CJC_VERSION = os.environ.get("CJC_VERSION", "1.0.5")
 
 
 def toolchain(work):
@@ -42,8 +44,8 @@ def toolchain(work):
                 link.symlink_to("libSystem.B.tbd")
             env["SDKROOT"] = str(compat)
     version = subprocess.check_output([str(compiler), "--version"], env=env, text=True).strip()
-    if "1.0.5" not in version:
-        raise RuntimeError(f"Cangjie 1.0.5 required, found {version}")
+    if not re.search(rf"(?<![\d.]){re.escape(CJC_VERSION)}(?![\d.])", version):
+        raise RuntimeError(f"Cangjie {CJC_VERSION} required, found {version}")
     print(version, flush=True)
     return compiler, env
 

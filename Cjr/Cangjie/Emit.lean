@@ -155,15 +155,18 @@ def checkProg (p : Prog) : List String := Id.run do
     | none => pure ()
   return errors
 
+/-- Reasons recorded in source by the permissive printer for unsupported terms. -/
+def unsupportedMarkers (source : String) : List String :=
+  (source.splitOn "/* unsupported: ").drop 1
+    |>.map (fun s => "unsupported: " ++ ((s.splitOn " */").head!))
+
 /-- Checked source emission: validates basic metadata and refuses upstream's
 unsupported markers. This is not a Cangjie type checker. Strict conjunction is
 rendered through a two-argument lambda so both operands execute, as in CJR. -/
 def emit (p : Prog) (rules : CopyRules := {}) : Except (List String) String :=
   let errors := checkProg p
   let source := printProgUsing true rules p
-  let markers := (source.splitOn "/* unsupported: ").drop 1
-    |>.map (fun s => "unsupported: " ++ ((s.splitOn " */").head!))
-  match errors ++ markers with
+  match errors ++ unsupportedMarkers source with
   | [] => .ok source
   | errors => .error errors
 

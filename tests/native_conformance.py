@@ -16,7 +16,7 @@ import tempfile
 
 # Import the shared harness without leaving bytecode in the source tree.
 sys.dont_write_bytecode = True
-from native_printer import toolchain
+from native_printer import CJC_VERSION, toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/conformance/cangjie-1.0.5"
@@ -92,7 +92,7 @@ def main():
             args.report.write_text(json.dumps({"compiler": version, "platform": platform.platform(),
                 "evidence": "Native observations, not normative language guarantees or CJR execution",
                 "cases": results}, indent=2) + "\n")
-    print(f"All {len(results)} Cangjie 1.0.5 conformance probes passed.")
+    print(f"All {len(results)} conformance probes passed with Cangjie {CJC_VERSION}.")
 
 
 if __name__ == "__main__":

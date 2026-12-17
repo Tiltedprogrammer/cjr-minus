@@ -53,3 +53,7 @@ srcDir = "Applications/constraints-scheduling"
 name = "schedule"
 root = "ScheduleCLI"
 srcDir = "Applications/constraints-scheduling"
+
+[[lean_exe]]
+name = "test-library"
+root = "TestLibrary"

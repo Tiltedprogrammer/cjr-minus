@@ -261,6 +261,43 @@ cell operations, pointer swap, block summation, class fields, framed calls,
 function tables, factorial, methods, self-referential fields, strict conjunction,
 a mutable counter, raw-memory cleanup, the verified linked-list implementation, its stateful iterator, and mergesort.
 
+
+## Library emission
+
+`emit` writes a standalone program. `emitLibrary` in `Cjr/Cangjie/Library.lean`
+writes one file of an existing Cangjie package, so that an application can call
+the generated code. `Library` adds to a `Prog` whatever comes from outside the model.
+
+| Field | Meaning |
+|---|---|
+| `package`, `imports` | Where the file belongs and what it imports |
+| `exports` | Functions, classes, structures and exceptions emitted as `public` |
+| `hosts` | Hand-written Cangjie functions the program may call |
+| `opaqueTypes` | Native types the program passes around without inspecting |
+
+The file has no `main`. Emission fails when a body refers to an undeclared name,
+a signature or field uses an undeclared type, or an exported declaration exposes
+an unexported type. `Int32` and other native numbers count as undeclared because
+the model has only unbounded integers, printed as `Int64`. Cangjie throws on
+`Int64` overflow, so a program with arithmetic needs its own range argument.
+
+Host calls have no reduction rule. A proof covers them only through a host model
+such as [the webview one](Applications/webview/Proof/Host.lean). `latest_correct`
+in `TestLibrary.lean` shows a proof about opaque application values. It quantifies
+over literals, the representation of a native handle.
+
+The C allocator is declared only when the program uses raw memory. Cangjie permits
+one such declaration per package, so at most one generated file in a package can
+use it. Class-based programs such as the linked list are unaffected.
+
+```sh
+lake exe test-library
+python3 tests/native_library.py
+```
+
+The native tests expect Cangjie 1.0.5. Set `CJC`, `CANGJIE_HOME` and
+`CJC_VERSION` to run them against another version.
+
 ## Verified linked lists
 
 `Cjr/LinkedList/` implements persistent heap-allocated integer lists in CJR and
