@@ -29,10 +29,11 @@ func hostShow(list: ArrayList<Report>, count: Int64): Unit {
 }
 """
 
-MAIN = """package demo
+MAIN = r"""package demo
 
 import demo.reports.*
 import demo.cells.*
+import demo.labels.*
 import std.collection.ArrayList
 
 func title(r: Option<Report>): String {
@@ -53,7 +54,8 @@ main(): Int64 {
         title(latestReport(5, 4, None, fresh)) == "none" &&
         announce(list, 7) == 8 && shown == "first/7" &&
         head(reverse(abc)) == 3 && length(append(abc, abc)) == 6 &&
-        roundTrip(-42) == -42
+        roundTrip(-42) == -42 &&
+        label(0) == Some("calm") && label(1) == Some(#"a "quoted" \ ${price}"#) && label(2).isNone()
     if (ok) { 0 } else { 1 }
 }
 """
@@ -63,7 +65,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cjr-library-") as temporary:
         work = Path(temporary)
         compiler, env = toolchain(work)
-        packages = {"reports": ["reports", "lists"], "cells": ["cells"]}
+        packages = {"reports": ["reports", "lists"], "cells": ["cells"], "labels": ["labels"]}
 
         def compile(*args):
             result = subprocess.run([str(compiler), *map(str, args)], cwd=work, env=env,
@@ -82,7 +84,7 @@ def main():
                 (source / "host.cj").write_text(HOST)
             compile("-p", source, "--output-type=staticlib", "--output-dir", modules, "-o", f"lib{package}.a")
         (work / "main.cj").write_text(MAIN)
-        compile("main.cj", "--import-path", work, "-L", modules, "-lreports", "-lcells", "-o", work / "main")
+        compile("main.cj", "--import-path", work, "-L", modules, "-lreports", "-lcells", "-llabels", "-o", work / "main")
         run = subprocess.run([str(work / "main")], cwd=work, env=env, capture_output=True, text=True, timeout=10)
         if run.returncode or run.stdout or run.stderr:
             raise RuntimeError(f"unexpected outcome {run.returncode}\n{run.stdout}{run.stderr}")

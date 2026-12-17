@@ -20,8 +20,23 @@ structure Library where
   hosts : List String := []
   /-- Native types which the program passes around but does not interpret. -/
   opaqueTypes : List String := []
+  /-- Named text constants. A program mentions the name; the emitted source has the literal. -/
+  strings : List (String × String) := []
   prog : Prog
   deriving Repr
+
+/-- Give the declared outside names a meaning. Theorems about a library quantify
+over `outside` and assume what they need of each host function, so a host
+contract is an explicit hypothesis. -/
+def link (outside : String → Val) (names : List String) (e : Expr) : Expr :=
+  names.foldl (fun e x => substitute x (.immutable (outside x)) e) e
+def Library.outsideNames (l : Library) : List String := l.hosts ++ l.strings.map Prod.fst
+
+/-- A Cangjie literal, when the text has no control characters. -/
+def stringLiteral (s : String) : Option String :=
+  if s.toList.any (fun c => c.toNat < 32 || c.toNat == 127) then none
+  else some ("\"" ++ String.join (s.toList.map fun c =>
+    if c == '"' || c == '\\' || c == '$' then "\\" ++ c.toString else c.toString) ++ "\"")
 
 mutual
 /-- Names a term refers to but does not bind, in order of appearance. -/
@@ -104,10 +119,15 @@ def checkLibrary (l : Library) : List String := Id.run do
   for n in l.hosts do
     if !identifier (sanitize n) || sanitize n != n then errors := errors ++ ["invalid host function name: " ++ n]
     if (functions ++ types).contains n then errors := errors ++ ["host function is also defined here: " ++ n]
+  errors := errors ++ duplicates (l.strings.map Prod.fst)
+  for (n,text) in l.strings do
+    if !identifier (sanitize n) || sanitize n != n then errors := errors ++ ["invalid string name: " ++ n]
+    if (functions ++ types ++ l.hosts).contains n then errors := errors ++ ["string name is already used: " ++ n]
+    if (stringLiteral text).isNone then errors := errors ++ ["control character in string: " ++ n]
   -- Every name outside the model is declared.
   for k in p.fns do
     for x in (freeNames k.arg.toList k.body).eraseDups do
-      if !(functions ++ l.hosts).contains x then
+      if !(functions ++ l.outsideNames).contains x then
         errors := errors ++ ["undeclared name in " ++ k.name ++ ": " ++ x]
   let signature := fun (k : Fn) => (k.ret :: k.tys).flatMap typeNames
   let fields := fun (d : Decl) => d.fields.flatMap (fun f => typeNames f.2)
@@ -134,7 +154,9 @@ package, so at most one generated file of a package can use raw memory. -/
 def emitLibrary (l : Library) (rules : CopyRules := {}) : Except (List String) String :=
   let p := l.prog
   let copies := if p.fns.any (fun k => bulkCopyMethod rules k.body) then ["bulk copies are unavailable in a library"] else []
-  let body := printDefinitions (progEnv true rules p) p (fun n => if l.exports.contains n then "public " else "")
+  let literals := l.strings.filterMap (fun (n,text) => (stringLiteral text).map (n, ·))
+  let env := {progEnv true rules p with aliases := literals}
+  let body := printDefinitions env p (fun n => if l.exports.contains n then "public " else "")
   let imports := (if needsSync body then ["std.sync.*"] else []) ++ l.imports
   let source := banner ++ "package " ++ l.package ++ nl ++
     (if imports.isEmpty then "" else nl ++ catAll (imports.eraseDups.map (fun i => "import " ++ i ++ nl))) ++

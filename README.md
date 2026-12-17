@@ -274,6 +274,7 @@ the generated code. `Library` adds to a `Prog` whatever comes from outside the m
 | `exports` | Functions, classes, structures and exceptions emitted as `public` |
 | `hosts` | Hand-written Cangjie functions the program may call |
 | `opaqueTypes` | Native types the program passes around without inspecting |
+| `strings` | Named text constants, printed as Cangjie literals |
 
 The file has no `main`. Emission fails when a body refers to an undeclared name,
 a signature or field uses an undeclared type, or an exported declaration exposes
@@ -281,8 +282,10 @@ an unexported type. `Int32` and other native numbers count as undeclared because
 the model has only unbounded integers, printed as `Int64`. Cangjie throws on
 `Int64` overflow, so a program with arithmetic needs its own range argument.
 
-Host calls have no reduction rule. A proof covers them only through a host model
-such as [the webview one](Applications/webview/Proof/Host.lean). `latest_correct`
+Names outside the model have no reduction rule. `link` replaces them with values,
+so a theorem can quantify over the host and state its contract as a hypothesis.
+Native constructors such as `Some` can be declared as hosts in the same way. Stateful
+hosts need a model such as [the webview one](Applications/webview/Proof/Host.lean). `latest_correct`
 in `TestLibrary.lean` shows a proof about opaque application values. It quantifies
 over literals, the representation of a native handle.
 

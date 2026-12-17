@@ -69,6 +69,21 @@ def cells : Library := {
     body := .letE (some "p") (.alloc (n 1)) (.seq (.store (v "p") (v "x"))
       (.letE (some "r") (.load (v "p")) (.seq (.free (v "p")) (v "r")))) }] } }
 
+/-- Native constructors are host functions too, and text constants become literals. -/
+def labels : Library := {
+  package := "demo.labels"
+  exports := ["label"]
+  hosts := ["Some", "None"]
+  opaqueTypes := ["String"]
+  strings := [("calm", "calm"), ("odd", "a \"quoted\" \\ ${price}")]
+  prog := { fns := [{
+    name := "label"
+    arg := some "code"
+    tys := ["Int64"]
+    ret := "Option<String>"
+    body := .ifE (.binOp .eq (v "code") (n 0)) (call "Some" [v "calm"])
+      (.ifE (.binOp .eq (v "code") (n 1)) (call "Some" [v "odd"]) (v "None")) }] } }
+
 def main (args : List String) : IO Unit := do
   let out := args.headD ".lake/library-output"
   IO.FS.createDirAll out
@@ -82,6 +97,8 @@ def main (args : List String) : IO Unit := do
   let r ← source "reports" reports
   let l ← source "lists" lists
   let c ← source "cells" cells
+  let t ← source "labels" labels
+  check "literals" (contains t "Some(\"calm\")" && contains t "Some(\"a \\\"quoted\\\" \\\\ \\${price}\")")
   let golden ← IO.FS.readFile "tests/library/reports.cj"
   check "reports golden" (r == golden)
   for (name, s) in [("reports", r), ("lists", l), ("cells", c)] do
@@ -103,6 +120,9 @@ def main (args : List String) : IO Unit := do
   rejects "duplicate export" "duplicate name" {cells with exports := ["roundTrip", "roundTrip"]}
   rejects "shadowed host" "also defined here" {reports with hosts := ["hostShow", "announce"]}
   rejects "internal type in public signature" "exposes unexported type: ListNode" {lists with exports := ["length"]}
+  rejects "undeclared string" "undeclared name in label: odd" {labels with strings := [("calm", "calm")]}
+  rejects "control character" "control character" {labels with strings := [("calm", "a\nb"), ("odd", "")]}
+  rejects "string clash" "already used" {labels with strings := [("calm", ""), ("odd", ""), ("Some", "")]}
   rejects "entry point" "no main expression" {cells with prog := {cells.prog with main := n 1}}
   for p in ["", "a..b", "a b", "class.x"] do rejects ("package " ++ p) "invalid package name" {cells with package := p}
   for i in ["a", "a.b; main()", "a.{B, }", "a.b.*\nimport c.d"] do
@@ -114,4 +134,4 @@ def main (args : List String) : IO Unit := do
   -- Binding forms do not leak names, and unbound occurrences are found beneath them.
   check "free names" (freeNames [] (.letE (some "a") (v "b") (.seq (.recE (some "f") (some "x")
     (.app (v "f") (.binOp .plus (v "x") (v "a")))) (.tryE (v "c") [.handler [] (some "e") (v "e")] (some (v "e"))))) == ["b", "c", "e"])
-  IO.println "Library checks passed: three emitted files, one golden and every rejection."
+  IO.println "Library checks passed: four emitted files, one golden and every rejection."
